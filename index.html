@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tiger Correctional Services — Product Pricing Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy: #0f1f3d; --navy-light: #1a2f54; --navy-mid: #243a66;
+    --orange: #f5a623; --orange-dark: #d4891a;
+    --white: #ffffff; --off-white: #f4f5f7; --gray-light: #e8eaee;
+    --gray-text: #6b7280; --green: #1a7a4a; --green-light: #e6f5ed;
+    --text: #1a1f2e; --sidebar-width: 270px;
+  }
+  html, body { height: 100%; font-family: 'Barlow', sans-serif; background: var(--off-white); color: var(--text); }
+  .app { display: flex; flex-direction: column; min-height: 100vh; }
+
+  /* TOPBAR */
+  .topbar { background: var(--navy); display: flex; align-items: center; padding: 0 28px; height: 62px; gap: 16px; position: sticky; top: 0; z-index: 100; border-bottom: 3px solid var(--orange); }
+  .topbar img { height: 40px; object-fit: contain; }
+  .topbar-divider { width: 1px; height: 28px; background: rgba(255,255,255,0.15); flex-shrink: 0; }
+  .topbar h1 { font-family: 'Barlow Condensed', sans-serif; font-size: 22px; font-weight: 900; color: var(--orange); letter-spacing: 2px; text-transform: uppercase; }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .last-updated { font-size: 11px; color: rgba(255,255,255,0.4); letter-spacing: 0.5px; margin-right: 4px; }
+
+  .tb-btn { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); color: rgba(255,255,255,0.8); border-radius: 4px; padding: 6px 13px; font-family: 'Barlow Condensed', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .tb-btn:hover { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.35); color: #fff; }
+  .tb-btn.orange { background: rgba(245,166,35,0.15); border-color: rgba(245,166,35,0.4); color: var(--orange); }
+  .tb-btn.orange:hover { background: rgba(245,166,35,0.25); border-color: var(--orange); }
+  .tb-btn .spin { display: inline-block; }
+  .tb-btn.loading .spin { animation: spin 0.7s linear infinite; }
+  .tb-btn.excel-btn { background: rgba(26,122,74,0.2); border-color: rgba(26,122,74,0.5); color: #50e090; }
+  .tb-btn.excel-btn:hover { background: rgba(26,122,74,0.32); border-color: #50e090; }
+  .tb-btn.pdf-btn { background: rgba(200,40,40,0.15); border-color: rgba(200,40,40,0.4); color: #f88; }
+  .tb-btn.pdf-btn:hover { background: rgba(200,40,40,0.25); border-color: #f88; }
+
+  /* BODY */
+  .body { display: flex; flex: 1; }
+
+  /* SIDEBAR */
+  .sidebar { width: var(--sidebar-width); min-width: var(--sidebar-width); background: var(--navy); display: flex; flex-direction: column; overflow-y: auto; border-right: 1px solid var(--navy-mid); }
+  .sidebar-inner { padding: 20px 16px 28px; display: flex; flex-direction: column; gap: 14px; }
+  .s-label { font-family: 'Barlow Condensed', sans-serif; font-size: 11px; font-weight: 700; color: var(--orange); text-transform: uppercase; letter-spacing: 1.5px; display: block; margin-bottom: 5px; }
+  .s-input, .s-select { width: 100%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); border-radius: 5px; color: #fff; padding: 8px 10px; font-family: 'Barlow', sans-serif; font-size: 13px; outline: none; transition: border-color 0.15s, background 0.15s; }
+  .s-input:focus, .s-select:focus { border-color: var(--orange); background: rgba(255,255,255,0.12); }
+  .s-select { cursor: pointer; }
+  .s-select option { background: var(--navy); color: #fff; }
+  .s-card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 14px; }
+  .s-card-title { font-family: 'Barlow Condensed', sans-serif; font-size: 11px; font-weight: 700; color: var(--orange); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 10px; }
+  .eq-header-row { display: flex; justify-content: space-between; font-size: 10px; color: rgba(255,255,255,0.35); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+  .eq-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .eq-row:last-child { margin-bottom: 0; }
+  .eq-row input[type=checkbox] { accent-color: var(--orange); width: 15px; height: 15px; flex-shrink: 0; cursor: pointer; }
+  .eq-row .eq-label { flex: 1; font-size: 12px; color: rgba(255,255,255,0.8); }
+  .eq-num { width: 46px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; color: #fff; font-size: 12px; text-align: center; padding: 4px 0; outline: none; }
+  .eq-num:focus { border-color: var(--orange); }
+  .margin-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+  .margin-cell input { width: 100%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; color: var(--orange); font-family: 'Barlow Condensed', sans-serif; font-size: 18px; font-weight: 700; text-align: center; padding: 6px 2px; outline: none; }
+  .margin-cell input:focus { border-color: var(--orange); background: rgba(255,255,255,0.12); }
+  .fac-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  .fac-row .fac-lbl { font-family: 'Barlow Condensed', sans-serif; font-size: 11px; font-weight: 700; color: var(--orange); text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
+  .fac-row input[type=range] { flex: 1; accent-color: var(--orange); cursor: pointer; }
+  .fac-val { font-family: 'Barlow Condensed', sans-serif; font-size: 18px; font-weight: 700; color: #fff; min-width: 44px; text-align: right; }
+  .est-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .est-lbl { font-size: 12px; color: rgba(255,255,255,0.5); }
+  .est-val { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-weight: 700; color: #fff; }
+  .status-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 4px 10px; border-radius: 20px; margin-top: 4px; }
+  .pill-loading { background: rgba(245,166,35,0.15); color: var(--orange); border: 1px solid rgba(245,166,35,0.3); }
+  .pill-ok { background: rgba(40,180,100,0.15); color: #50e090; border: 1px solid rgba(40,180,100,0.3); }
+  .pill-err { background: rgba(220,60,60,0.15); color: #f88; border: 1px solid rgba(220,60,60,0.3); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .dot-loading { background: var(--orange); animation: pulse 1s infinite; }
+  .dot-ok { background: #50e090; }
+  .dot-err { background: #f88; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.25} }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* CONTENT */
+  .content { flex: 1; padding: 28px 32px; overflow-x: auto; min-width: 0; }
+  .content-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
+  .content-header-left h2 { font-family: 'Barlow Condensed', sans-serif; font-size: 36px; font-weight: 900; color: var(--navy); text-transform: uppercase; letter-spacing: 2px; line-height: 1; }
+  .content-header-left p { font-size: 11px; color: var(--gray-text); text-transform: uppercase; letter-spacing: 2px; margin-top: 4px; border-top: 2px solid var(--orange); padding-top: 5px; display: inline-block; }
+  .content-header img { height: 56px; object-fit: contain; }
+  .facility-bar { background: var(--navy); border-radius: 6px; padding: 12px 20px; margin-bottom: 20px; display: flex; gap: 0; overflow: hidden; }
+  .fb-item { flex: 1; padding: 0 16px; border-right: 1px solid rgba(255,255,255,0.1); }
+  .fb-item:first-child { padding-left: 0; }
+  .fb-item:last-child { border-right: none; }
+  .fb-lbl { font-size: 10px; color: rgba(255,255,255,0.35); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px; }
+  .fb-val { font-family: 'Barlow Condensed', sans-serif; font-size: 15px; font-weight: 700; color: var(--orange); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .table-wrap { background: var(--white); border-radius: 8px; overflow: hidden; border: 1px solid var(--gray-light); box-shadow: 0 2px 12px rgba(15,31,61,0.07); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead tr { background: var(--navy); }
+  thead th { padding: 11px 12px; text-align: left; font-family: 'Barlow Condensed', sans-serif; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: rgba(255,255,255,0.7); border-right: 1px solid rgba(255,255,255,0.06); white-space: nowrap; }
+  thead th:last-child { border-right: none; }
+  thead th.th-orange { background: var(--orange); color: var(--navy); text-align: center; }
+  tbody tr { border-bottom: 1px solid var(--gray-light); transition: background 0.1s; }
+  tbody tr:hover { background: #f0f4ff; }
+  tbody tr:nth-child(even) { background: var(--off-white); }
+  tbody tr:nth-child(even):hover { background: #e8eeff; }
+  tbody td { padding: 8px 12px; color: var(--text); border-right: 1px solid var(--gray-light); white-space: nowrap; }
+  tbody td:last-child { border-right: none; }
+  tbody td.td-desc { white-space: normal; min-width: 180px; }
+  tbody td.td-center { text-align: center; }
+  tbody td.td-price { text-align: center; font-family: 'Barlow Condensed', sans-serif; font-size: 14px; font-weight: 600; color: var(--navy); }
+  tbody td.td-fac { text-align: center; font-family: 'Barlow Condensed', sans-serif; font-size: 14px; font-weight: 700; color: var(--green); background: var(--green-light); }
+  tbody tr:nth-child(even) td.td-fac { background: #d4eddf; }
+  .status-msg { text-align: center; padding: 60px 20px; color: var(--gray-text); font-size: 14px; }
+  .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid var(--gray-light); border-top-color: var(--orange); border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 10px; }
+  .empty-td { color: transparent; user-select: none; }
+  tbody tr.empty-row td { background: transparent !important; }
+
+  /* PRINT / PDF */
+  @media print {
+    @page { margin: 12mm 10mm; size: landscape; }
+    .topbar { position: static !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .topbar-right { display: none !important; }
+    .sidebar { display: none !important; }
+    .body { display: block; }
+    .content { padding: 12px 0; }
+    .facility-bar, thead tr, thead th.th-orange, tbody td.td-fac,
+    tbody tr:nth-child(even), tbody tr:nth-child(even) td.td-fac {
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    .table-wrap { box-shadow: none; }
+    tr { page-break-inside: avoid; }
+    .empty-td { display: none; }
+    .col-unit { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <img src="https://4852337.fs1.hubspotusercontent-na1.net/hubfs/4852337/Tiger%20Newsletter/Reused%20Elements/White%20Tiger%20Logo.png" alt="Tiger Correctional Services" onerror="this.style.display='none'">
+    <div class="topbar-divider"></div>
+    <h1>Product Pricing Calculator</h1>
+    <div class="topbar-right">
+      <span class="last-updated" id="lastUpdated">Not loaded</span>
+      <button class="tb-btn orange" id="refreshBtn" onclick="loadWarehouse()">
+        <span class="spin">↻</span> Refresh
+      </button>
+      <div class="topbar-divider"></div>
+      <button class="tb-btn excel-btn" onclick="exportExcel()" title="Download as Excel spreadsheet">
+        ⬇ Excel
+      </button>
+      <button class="tb-btn pdf-btn" onclick="exportPDF()" title="Print / Save as PDF">
+        ⬇ PDF
+      </button>
+    </div>
+  </div>
+
+  <div class="body">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-inner">
+
+        <div>
+          <label class="s-label">Facility Name</label>
+          <input class="s-input" type="text" id="facilityName" value="Craighead County Jail" oninput="updateBar()">
+        </div>
+        <div>
+          <label class="s-label">State</label>
+          <input class="s-input" type="text" id="facilityState" value="Arkansas" oninput="updateBar()">
+        </div>
+        <div>
+          <label class="s-label">ADP Range</label>
+          <select class="s-select" id="adpRange" onchange="updateBar()">
+            <option>1–100</option><option>100–200</option><option>200–300</option>
+            <option selected>250–350</option><option>300–400</option><option>400–500</option>
+            <option>500–600</option><option>600–700</option><option>700–800</option>
+            <option>800–900</option><option>900–1000</option>
+          </select>
+        </div>
+        <div>
+          <label class="s-label">Warehouse Location</label>
+          <select class="s-select" id="warehouse" onchange="loadWarehouse()">
+            <option>Arkansas</option>
+            <option>Oklahoma</option>
+            <option>Texas</option>
+            <option>Louisiana</option>
+          </select>
+        </div>
+
+        <!-- Equipment -->
+        <div class="s-card">
+          <div class="s-card-title">Equipment Offered</div>
+          <div class="eq-header-row"><span>Select all that apply</span><span>#Units</span></div>
+          <div class="eq-row">
+            <input type="checkbox" id="eq1" checked>
+            <label class="eq-label" for="eq1">Cash Collector</label>
+            <input class="eq-num" type="number" id="eq1n" value="2" min="0" max="99">
+          </div>
+          <div class="eq-row">
+            <input type="checkbox" id="eq2" checked>
+            <label class="eq-label" for="eq2">Lobby Kiosk – New</label>
+            <input class="eq-num" type="number" id="eq2n" value="1" min="0" max="99">
+          </div>
+          <div class="eq-row">
+            <input type="checkbox" id="eq3">
+            <label class="eq-label" for="eq3">Lobby Kiosk – Old</label>
+            <input class="eq-num" type="number" id="eq3n" value="" min="0" max="99">
+          </div>
+        </div>
+
+        <!-- Margins -->
+        <div class="s-card">
+          <div class="s-card-title">Facility Profit Range %</div>
+          <div class="margin-grid">
+            <div class="margin-cell"><input type="number" id="m1" value="30" min="0" max="99" oninput="refreshPrices()"></div>
+            <div class="margin-cell"><input type="number" id="m2" value="32" min="0" max="99" oninput="refreshPrices()"></div>
+            <div class="margin-cell"><input type="number" id="m3" value="34" min="0" max="99" oninput="refreshPrices()"></div>
+          </div>
+          <div class="s-card-title" style="margin-bottom:8px;">Facility Margin %</div>
+          <div class="fac-row">
+            <span class="fac-lbl">FAC</span>
+            <input type="range" id="facMargin" min="0" max="80" value="40" step="1"
+              oninput="document.getElementById('facMarginVal').textContent=this.value+'%'; refreshPrices();">
+            <span class="fac-val" id="facMarginVal">40%</span>
+          </div>
+        </div>
+
+        <!-- Estimates -->
+        <div class="s-card">
+          <div class="s-card-title">Tiger Sales Estimates</div>
+          <div class="est-row"><span class="est-lbl">Gross Margin $</span><span class="est-val" id="estGM">$0</span></div>
+          <div class="est-row"><span class="est-lbl">Gross Margin %</span><span class="est-val" id="estGMPct">0%</span></div>
+          <div class="est-row" style="margin-top:4px;"><span class="est-lbl">Products</span><span class="est-val" id="estCount">0</span></div>
+          <div id="statusWrap" style="margin-top:10px;">
+            <div class="status-pill pill-loading">
+              <div class="dot dot-loading"></div>
+              <span id="statusText">Connecting…</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content">
+      <div class="content-header">
+        <div class="content-header-left">
+          <h2>Commissary Products</h2>
+          <p id="menuSubtitle">Inmate Menu</p>
+        </div>
+        <img src="https://4852337.fs1.hubspotusercontent-na1.net/hubfs/4852337/Tiger%20Newsletter/Reused%20Elements/Tiger%20Logo.png" alt="Tiger" onerror="this.style.display='none'">
+      </div>
+
+      <div class="facility-bar">
+        <div class="fb-item"><div class="fb-lbl">Facility</div><div class="fb-val" id="fbName">—</div></div>
+        <div class="fb-item"><div class="fb-lbl">State</div><div class="fb-val" id="fbState">—</div></div>
+        <div class="fb-item"><div class="fb-lbl">ADP Range</div><div class="fb-val" id="fbADP">—</div></div>
+        <div class="fb-item"><div class="fb-lbl">Warehouse</div><div class="fb-val" id="fbWarehouse">—</div></div>
+        <div class="fb-item"><div class="fb-lbl">FAC Margin</div><div class="fb-val" id="fbMargin">—</div></div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="mainTable">
+          <thead>
+            <tr>
+              <th style="width:80px">Code</th>
+              <th>Description</th>
+              <th class="col-unit" style="width:68px;text-align:center">Unit</th>
+              <th class="th-orange" style="width:100px">FAC Price</th>
+              <th class="th-orange" style="width:100px" id="th1">30%</th>
+              <th class="th-orange" style="width:100px" id="th2">32%</th>
+              <th class="th-orange" style="width:100px" id="th3">34%</th>
+            </tr>
+          </thead>
+          <tbody id="menuBody">
+            <tr><td colspan="7" class="status-msg"><span class="spinner"></span>Loading products from Google Sheet…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const API_URL   = "https://script.google.com/macros/s/AKfycbyUN2LkIYXLWmk90keU14wSup2gRLnkjkHt_YNWD0X-aSExNUhEHrZJin2PVCZHdG9Z/exec";
+  const EMPTY_ROWS = 45;
+  let products = [];
+
+  function setStatus(type, text) {
+    const wrap = document.getElementById('statusWrap');
+    const cls  = { ok:'pill-ok', err:'pill-err', loading:'pill-loading' }[type];
+    const dot  = { ok:'dot-ok',  err:'dot-err',  loading:'dot-loading'  }[type];
+    wrap.innerHTML = `<div class="status-pill ${cls}"><div class="dot ${dot}"></div><span>${text}</span></div>`;
+  }
+
+  function getMargins() {
+    return [
+      parseInt(document.getElementById('m1').value) || 30,
+      parseInt(document.getElementById('m2').value) || 32,
+      parseInt(document.getElementById('m3').value) || 34
+    ];
+  }
+  function getFacMargin() { return parseInt(document.getElementById('facMargin').value) || 40; }
+
+  function calcPrice(base, pct) {
+    if (!base || base <= 0 || pct >= 100) return null;
+    return base / (1 - pct / 100);
+  }
+  function fmt(v) {
+    if (v === null || v === undefined || isNaN(v)) return '';
+    return '$' + v.toFixed(2);
+  }
+
+  function updateBar() {
+    document.getElementById('fbName').textContent      = document.getElementById('facilityName').value  || '—';
+    document.getElementById('fbState').textContent     = document.getElementById('facilityState').value || '—';
+    document.getElementById('fbADP').textContent       = document.getElementById('adpRange').value      || '—';
+    document.getElementById('fbWarehouse').textContent = document.getElementById('warehouse').value     || '—';
+    document.getElementById('fbMargin').textContent    = getFacMargin() + '%';
+  }
+  function updateHeaders() {
+    const [m1,m2,m3] = getMargins();
+    document.getElementById('th1').textContent = m1 + '%';
+    document.getElementById('th2').textContent = m2 + '%';
+    document.getElementById('th3').textContent = m3 + '%';
+  }
+
+  function refreshPrices() {
+    updateHeaders(); updateBar();
+    const margins = getMargins();
+    const facM    = getFacMargin();
+    const rows    = document.querySelectorAll('#menuBody tr[data-up]');
+    let totalFac = 0, totalUnit = 0;
+    rows.forEach(tr => {
+      const up = parseFloat(tr.dataset.up);
+      const fp = calcPrice(up, facM);
+      tr.querySelector('.fv').textContent  = fmt(fp);
+      tr.querySelector('.mv1').textContent = fmt(calcPrice(fp, margins[0]));
+      tr.querySelector('.mv2').textContent = fmt(calcPrice(fp, margins[1]));
+      tr.querySelector('.mv3').textContent = fmt(calcPrice(fp, margins[2]));
+      if (fp) { totalFac += fp; totalUnit += up; }
+    });
+    const gm    = totalFac - totalUnit;
+    const gmPct = totalFac > 0 ? Math.round((gm / totalFac) * 100) : 0;
+    document.getElementById('estGM').textContent    = '$' + Math.round(gm).toLocaleString();
+    document.getElementById('estGMPct').textContent = gmPct + '%';
+  }
+
+  function renderTable(data) {
+    const tbody = document.getElementById('menuBody');
+    if (!data || data.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="status-msg">No products found for this warehouse.<br><span style="font-size:12px;color:#aaa;">Make sure the tab is named exactly: Arkansas, Oklahoma, Texas, or Louisiana.</span></td></tr>`;
+      return;
+    }
+    let html = '';
+    data.forEach(p => {
+      const up = parseFloat(p.price) || 0;
+      html += `<tr data-up="${up}">
+        <td>${p.code||''}</td>
+        <td class="td-desc">${p.description||''}</td>
+        <td class="td-center col-unit">${p.unit||''}</td>
+        <td class="td-fac"><span class="fv"></span></td>
+        <td class="td-price"><span class="mv1"></span></td>
+        <td class="td-price"><span class="mv2"></span></td>
+        <td class="td-price"><span class="mv3"></span></td>
+      </tr>`;
+    });
+    for (let i = data.length; i < EMPTY_ROWS; i++) {
+      html += `<tr class="empty-row"><td></td><td></td><td class="col-unit"></td><td></td><td></td><td></td><td></td></tr>`;
+    }
+    tbody.innerHTML = html;
+    document.getElementById('estCount').textContent = data.length;
+    refreshPrices();
+  }
+
+  async function loadWarehouse() {
+    const wh  = document.getElementById('warehouse').value;
+    const btn = document.getElementById('refreshBtn');
+    document.getElementById('menuSubtitle').textContent = wh + ' Warehouse — Inmate Menu';
+    updateBar();
+    setStatus('loading', 'Loading ' + wh + '…');
+    btn.classList.add('loading');
+    document.getElementById('menuBody').innerHTML = `<tr><td colspan="7" class="status-msg"><span class="spinner"></span>Fetching products from Google Sheet…</td></tr>`;
+    try {
+      const url  = API_URL + '?sheet=' + encodeURIComponent(wh) + '&t=' + Date.now();
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      if (data.error) throw new Error(data.error);
+      products = data;
+      renderTable(products);
+      setStatus('ok', products.length + ' products loaded');
+      const now = new Date();
+      document.getElementById('lastUpdated').textContent = 'Updated ' + now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    } catch(e) {
+      document.getElementById('menuBody').innerHTML = `<tr><td colspan="7" class="status-msg" style="color:#c55;"><strong>Could not load data.</strong><br><br>${e.message}<br><br><span style="font-size:12px;color:#999;">Ensure the Apps Script is deployed as a Web App with access set to <strong>Anyone</strong>.</span></td></tr>`;
+      setStatus('err', 'Connection failed');
+      document.getElementById('lastUpdated').textContent = 'Failed to load';
+    }
+    btn.classList.remove('loading');
+  }
+
+  /* ── EXPORT: PDF ── */
+  function exportPDF() {
+    window.print();
+  }
+
+  /* ── EXPORT: EXCEL ── */
+  function exportExcel() {
+    if (!products || products.length === 0) {
+      alert('No products loaded. Please load data before exporting.');
+      return;
+    }
+    const margins  = getMargins();
+    const facM     = getFacMargin();
+    const facility = document.getElementById('facilityName').value;
+    const state    = document.getElementById('facilityState').value;
+    const adp      = document.getElementById('adpRange').value;
+    const wh       = document.getElementById('warehouse').value;
+
+    const wb = XLSX.utils.book_new();
+
+    /* Sheet 1 — Pricing Table */
+    const colHeaders = [
+      'Code', 'Description',
+      'FAC Price (' + facM + '% Tiger margin)',
+      'Inmate Price (' + margins[0] + '% facility margin)',
+      'Inmate Price (' + margins[1] + '% facility margin)',
+      'Inmate Price (' + margins[2] + '% facility margin)'
+    ];
+
+    let totalUnit = 0, totalFac = 0;
+    const dataRows = products.map(p => {
+      const up = parseFloat(p.price) || 0;
+      const fp = up > 0 ? calcPrice(up, facM)       : null;
+      const p1 = fp     ? calcPrice(fp, margins[0]) : null;
+      const p2 = fp     ? calcPrice(fp, margins[1]) : null;
+      const p3 = fp     ? calcPrice(fp, margins[2]) : null;
+      if (fp) { totalFac += fp; totalUnit += up; }
+      return [
+        p.code || '', p.description || '',
+        fp ? parseFloat(fp.toFixed(2)) : '',
+        p1 ? parseFloat(p1.toFixed(2)) : '',
+        p2 ? parseFloat(p2.toFixed(2)) : '',
+        p3 ? parseFloat(p3.toFixed(2)) : ''
+      ];
+    });
+
+    const gm    = totalFac - totalUnit;
+    const gmPct = totalFac > 0 ? ((gm / totalFac) * 100).toFixed(1) : '0';
+
+    const wsData = [
+      ['Tiger Correctional Services — Commissary Pricing Report'],
+      [],
+      ['Facility:', facility, '', 'State:', state],
+      ['ADP Range:', adp,      '', 'Warehouse:', wh],
+      ['Generated:', new Date().toLocaleString()],
+      [],
+      colHeaders,
+      ...dataRows,
+      [],
+      ['', '', '', 'TOTALS', '', '', ''],
+      ['Gross Margin $', parseFloat(gm.toFixed(2))],
+      ['Gross Margin %', gmPct + '%'],
+      ['Total Products', products.length]
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+    ws['!cols'] = [
+      { wch: 10 }, { wch: 38 },
+      { wch: 22 }, { wch: 22 }, { wch: 22 }, { wch: 22 }
+    ];
+    XLSX.utils.book_append_sheet(wb, ws, 'Pricing');
+
+    /* Sheet 2 — Summary */
+    const ws2 = XLSX.utils.aoa_to_sheet([
+      ['Tiger Sales Estimates — Summary'],
+      [],
+      ['Facility',       facility],
+      ['State',          state],
+      ['ADP Range',      adp],
+      ['Warehouse',      wh],
+      [],
+      ['Total Products', products.length],
+      ['Gross Margin $', parseFloat(gm.toFixed(2))],
+      ['Gross Margin %', gmPct + '%'],
+    ]);
+    ws2['!cols'] = [{ wch: 20 }, { wch: 26 }];
+    XLSX.utils.book_append_sheet(wb, ws2, 'Summary');
+
+    const safeName = facility.replace(/[^a-z0-9]/gi, '_');
+    const date     = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `Tiger_Commissary_${safeName}_${wh}_${date}.xlsx`);
+  }
+
+  /* Init */
+  ['facilityName','facilityState','adpRange'].forEach(id => {
+    document.getElementById(id).addEventListener('input',  updateBar);
+    document.getElementById(id).addEventListener('change', updateBar);
+  });
+  updateHeaders();
+  updateBar();
+  loadWarehouse();
+</script>
+</body>
+</html>
